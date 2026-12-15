@@ -1,16 +1,12 @@
 name: Deploy to GitHub Pages with Gemini API Key
 on:
-main ブランチへのプッシュ時に自動実行
 push:
 branches: ["main"]
-GitHubの画面から手動でも実行可能にする
 workflow_dispatch:
-GitHub Pages へのデプロイ権限を最小限で付与
 permissions:
 contents: read
 pages: write
 id-token: write
-同時実行の制御（古い実行をキャンセルして最新のデプロイを優先）
 concurrency:
 group: "pages"
 cancel-in-progress: true
@@ -20,38 +16,22 @@ runs-on: ubuntu-latest
 steps:
 - name: Checkout repository
 uses: actions/checkout@v4
-- name: Prepare secure build artifact and inject API Key
+- name: Inject API Key and prepare site
 env:
 GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
 run: |
-# 1. Secrets が設定されていない場合は安全のためデプロイを中止
-if [ -z "$GEMINI_API_KEY" ]; then
-echo "::error::GEMINI_API_KEY secret is not set in GitHub Repository Secrets!"
-exit 1
-fi
-# 2. 公開用の一時ディレクトリを作成（.git 等の不要ファイルを公開対象に含めない）
-mkdir -p _site
-cp index.html _site/index.html
-# 3. 特殊文字による構文エラーを防ぐため Python で安全にプレースホルダーを置換
-python3 -c '
-import os
-api_key = os.environ["GEMINI_API_KEY"].strip()
-with open("_site/index.html", "r", encoding="utf-8") as f:
-content = f.read()
-if "GEMINI_API_KEY" not in content:
-raise RuntimeError("Placeholder GEMINI_API_KEY not found in index.html")
-content = content.replace("GEMINI_API_KEY", api_key)
-with open("_site/index.html", "w", encoding="utf-8") as f:
-f.write(content)
-print("Successfully injected GEMINI_API_KEY into build artifact.")
-'
+if [ -z "￼
+￼
+￼
+￼
+￼
+￼{GEMINI_API_KEY}|g" index.html > _site/index.html
 - name: Setup Pages
 uses: actions/configure-pages@v5
 - name: Upload artifact
 uses: actions/upload-pages-artifact@v3
 with:
-# 公開用にクリーンアップされた _site ディレクトリのみをアップロード
-path: '_site'
+path: "_site"
 deploy:
 environment:
 name: github-pages
