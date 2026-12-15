@@ -27,11 +27,11 @@
                     <p class="text-xs text-slate-400">画像からオーダー・控え選手を抽出して指定JSON形式で出力</p>
                 </div>
             </div>
-            <!-- API Key Setting Button -->
-            <button id="openApiKeyModal" class="bg-slate-700 hover:bg-slate-600 text-slate-200 px-3 py-2 rounded-xl text-xs font-medium transition flex items-center gap-1.5 border border-slate-600">
-                <i class="fa-solid fa-key text-emerald-400"></i>
-                <span>APIキー設定</span>
-            </button>
+            <!-- API Status Badge -->
+            <div id="apiKeyStatusBadge" class="bg-slate-700/70 text-slate-200 px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 border border-slate-600">
+                <i id="apiKeyStatusIcon" class="fa-solid fa-shield-halved text-emerald-400"></i>
+                <span id="apiKeyStatusText">Secrets自動注入方式</span>
+            </div>
         </div>
     </header>
 
@@ -209,32 +209,6 @@
             </div>
         </div>
 
-        <!-- API Key Modal -->
-        <div id="apiKeyModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 hidden">
-            <div class="bg-slate-800 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
-                <div class="flex items-center justify-between border-b border-slate-700 pb-3">
-                    <h3 class="font-bold text-slate-200 flex items-center gap-2">
-                        <i class="fa-solid fa-key text-emerald-400"></i> Gemini APIキーの設定
-                    </h3>
-                    <button id="closeApiKeyModal" class="text-slate-400 hover:text-white">
-                        <i class="fa-solid fa-xmark text-lg"></i>
-                    </button>
-                </div>
-                <p class="text-xs text-slate-300 leading-relaxed">
-                    GitHub Pagesなどの外部環境でアプリを利用するには、お客様のGoogle Gemini APIキーが必要です。入力されたキーはブラウザのローカルストレージに安全に保存されます。
-                </p>
-                <div class="space-y-1">
-                    <label class="block text-xs font-medium text-slate-400">APIキー (AIza...)</label>
-                    <input type="password" id="apiKeyInput" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-200 focus:ring-2 focus:ring-emerald-500 focus:outline-none" placeholder="AIzaSy...">
-                </div>
-                <div class="flex justify-end gap-2 pt-2">
-                    <button id="saveApiKeyBtn" class="py-2 px-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-sm font-medium transition shadow-md">
-                        保存する
-                    </button>
-                </div>
-            </div>
-        </div>
-
         <!-- Notification Toast -->
         <div id="toast" class="fixed bottom-5 right-5 transform translate-y-20 opacity-0 transition duration-300 bg-slate-800 border border-emerald-500/50 text-emerald-300 px-4 py-3 rounded-xl shadow-2xl flex items-center space-x-3 z-50">
             <i class="fa-solid fa-circle-check text-lg text-emerald-400"></i>
@@ -269,14 +243,10 @@
         
         const teamNameInput = document.getElementById('teamNameInput');
         const teamDiInput = document.getElementById('teamDiInput');
+        const apiKeyStatusText = document.getElementById('apiKeyStatusText');
+        const apiKeyStatusIcon = document.getElementById('apiKeyStatusIcon');
 
-        // Modal Elements
-        const openApiKeyModal = document.getElementById('openApiKeyModal');
-        const closeApiKeyModal = document.getElementById('closeApiKeyModal');
-        const apiKeyModal = document.getElementById('apiKeyModal');
-        const apiKeyInput = document.getElementById('apiKeyInput');
-        const saveApiKeyBtn = document.getElementById('saveApiKeyBtn');
-
+        // Application State
         let currentBase64Image = null;
         let currentMimeType = null;
         let parsedResultData = {
@@ -287,38 +257,35 @@
             substitutes: []
         };
 
+        // GitHub Actions デプロイ時に GitHub Secrets (GEMINI_API_KEY) から自動置換されるプレースホルダー
+        const INJECTED_API_KEY = "__GEMINI_API_KEY__";
+
+        function getInjectedApiKey() {
+            if (INJECTED_API_KEY && !INJECTED_API_KEY.startsWith("__GEMINI_") && INJECTED_API_KEY.trim() !== "") {
+                return INJECTED_API_KEY.trim();
+            }
+            return "";
+        }
+
+        function updateConnectionBadge() {
+            const apiKey = getInjectedApiKey();
+            if (apiKey) {
+                apiKeyStatusIcon.className = 'fa-solid fa-circle-check text-emerald-400';
+                apiKeyStatusText.textContent = 'Secrets連携済';
+            } else {
+                apiKeyStatusIcon.className = 'fa-solid fa-triangle-exclamation text-amber-400';
+                apiKeyStatusText.textContent = '未デプロイ (Secrets待機中)';
+            }
+        }
+
         // Initialize Event Listeners
         window.addEventListener('DOMContentLoaded', () => {
-            // Load saved API key if any
-            const savedKey = localStorage.getItem('gemini_api_key');
-            if (savedKey) {
-                apiKeyInput.value = savedKey;
-            } else {
-                // Open modal automatically if key is missing on GitHub pages
-                apiKeyModal.classList.remove('hidden');
-            }
-
-            setupApiKeyModal();
+            updateConnectionBadge();
             setupImageHandling();
             setupTabSwitching();
             setupActions();
             setupEditableUI();
         });
-
-        function setupApiKeyModal() {
-            openApiKeyModal.addEventListener('click', () => apiKeyModal.classList.remove('hidden'));
-            closeApiKeyModal.addEventListener('click', () => apiKeyModal.classList.add('hidden'));
-            saveApiKeyBtn.addEventListener('click', () => {
-                const key = apiKeyInput.value.trim();
-                if (key) {
-                    localStorage.setItem('gemini_api_key', key);
-                    apiKeyModal.classList.add('hidden');
-                    showToast('APIキーを保存しました');
-                } else {
-                    alert('有効なAPIキーを入力してください。');
-                }
-            });
-        }
 
         function setupImageHandling() {
             selectFileBtn.addEventListener('click', () => imageInput.click());
@@ -389,10 +356,10 @@
         }
 
         analyzeBtn.addEventListener('click', async () => {
-            const apiKey = localStorage.getItem('gemini_api_key') || apiKeyInput.value.trim();
+            const apiKey = getInjectedApiKey();
+
             if (!apiKey) {
-                apiKeyModal.classList.remove('hidden');
-                alert('Gemini APIキーを設定してください。');
+                showToast('エラー: GitHub Secrets の GEMINI_API_KEY が未注入です');
                 return;
             }
 
@@ -413,7 +380,7 @@
                 showToast('メンバー表の読み取りが完了しました');
             } catch (error) {
                 console.error('API Error:', error);
-                alert('エラーが発生しました: ' + error.message);
+                showToast('エラー: ' + error.message);
             } finally {
                 loadingStatus.classList.add('hidden');
                 analyzeBtn.disabled = false;
