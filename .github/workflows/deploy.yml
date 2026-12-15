@@ -1,4 +1,4 @@
-name: Deploy to GitHub Pages with Gemini API Key
+name: Deploy to GitHub Pages
 on:
 push:
 branches: ["main"]
@@ -19,13 +19,7 @@ uses: actions/checkout@v4
 - name: Inject API Key and prepare site
 env:
 GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-run: |
-if [ -z "￼
-￼
-￼
-￼
-￼
-￼{GEMINI_API_KEY}|g" index.html > _site/index.html
+run: test -n "$GEMINI_API_KEY" && mkdir -p _site && sed "s/GEMINI_API_KEY/$GEMINI_API_KEY/g" index.html > _site/index.html
 - name: Setup Pages
 uses: actions/configure-pages@v5
 - name: Upload artifact
