@@ -24,9 +24,17 @@ uses: actions/checkout@v4
 env:
 GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
 run: |
+if [ -z "$GEMINI_API_KEY" ]; then
+echo "ERROR: GEMINI_API_KEY is not set in GitHub Secrets."
+exit 1
+fi
+if [ ! -f index.html ]; then
+echo "ERROR: index.html not found in repository root."
+exit 1
+fi
 mkdir -p _site
 cp index.html _site/index.html
-sed -i "s/GEMINI_API_KEY/$GEMINI_API_KEY/g" _site/index.html
+sed -i "s|GEMINI_API_KEY|$GEMINI_API_KEY|g" _site/index.html
 - name: Setup Pages
 uses: actions/configure-pages@v5
 - name: Upload artifact
